@@ -1,0 +1,4 @@
+PLAID_ACCESS_TOKEN: ${PLAID_ACCESS_TOKEN}
+BEDROCK_MODEL_ID: anthropic.claude-3-sonnet-20240229-v1:0
+REPORT_BUCKET: your-cashflow-reports-bucket
+QB_REALM_ID: ${QB_REALM_ID}

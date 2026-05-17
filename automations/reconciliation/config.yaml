@@ -1,0 +1,8 @@
+PLAID_ACCESS_TOKEN: ${PLAID_ACCESS_TOKEN}
+INTERNAL_RECORDS_BUCKET: your-internal-records-bucket
+INTERNAL_RECORDS_KEY: reconciliations/internal-records-2026.json
+ALERT_FROM_EMAIL: alerts@yourcompany.com
+ALERT_TO_EMAIL: finance@yourcompany.com
+ALERT_CHANNEL: email
+DEFAULT_START_DATE: "2026-01-01"
+DEFAULT_END_DATE: "2026-12-31"

@@ -1,0 +1,8 @@
+# Root requirements — install all patterns
+boto3>=1.34.0
+botocore>=1.34.0
+pyyaml>=6.0
+numpy>=1.26.0
+scikit-learn>=1.4.0
+pytest>=8.0.0
+pytest-mock>=3.12.0

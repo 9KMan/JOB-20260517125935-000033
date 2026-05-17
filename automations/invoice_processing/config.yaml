@@ -1,0 +1,2 @@
+BEDROCK_MODEL_ID: anthropic.claude-3-sonnet-20240229-v1:0
+EXCEPTION_QUEUE_URL: https://sqs.us-east-1.amazonaws.com/123456789/invoice-exceptions

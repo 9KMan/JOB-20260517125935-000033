@@ -1,0 +1,131 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+
+Globals:
+  Function:
+    Timeout: 30
+    MemorySize: 256
+    Runtime: python3.11
+    DeadLetterQueue:
+      Type: SNS
+      Properties:
+        TargetArn: !GetAtt AlertTopic.Arn
+
+Resources:
+  # EventBridge trigger for daily reconciliation
+  ReconciliationSchedule:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: "cron(0 8 * * ? *)"
+      Targets:
+        - Id: ReconciliationLambda
+          Arn: !GetAtt ReconciliationLambda.Arn
+
+  ReconciliationLambda:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: reconciliation-automation
+      CodeUri: ../../automations/reconciliation/
+      Handler: main.handler
+      Environment:
+        Variables:
+          PLAID_ACCESS_TOKEN: !Ref PlaidAccessToken
+          INTERNAL_RECORDS_BUCKET: !Ref InternalRecordsBucket
+          INTERNAL_RECORDS_KEY: reconciliations/internal-records.json
+          ALERT_FROM_EMAIL: !Ref AlertFromEmail
+          ALERT_TO_EMAIL: !Ref AlertToEmail
+          ALERT_CHANNEL: email
+      Policies:
+        - S3ReadPolicy:
+            BucketName: !Ref InternalRecordsBucket
+        - Statement:
+            - Effect: Allow
+              Action: ses:SendEmail
+              Resource: "*"
+        - Statement:
+            - Effect: Allow
+              Action: secretsmanager:GetSecretValue
+              Resource: !Ref PlaidSecretArn
+
+  InvoiceProcessingLambda:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: invoice-processing-pipeline
+      CodeUri: ../../automations/invoice_processing/
+      Handler: main.handler
+      Environment:
+        Variables:
+          BEDROCK_MODEL_ID: anthropic.claude-3-sonnet-20240229-v1:0
+          EXCEPTION_QUEUE_URL: !GetAtt ExceptionQueue.URL
+      Events:
+        S3Event:
+          Type: S3
+          Properties:
+            Bucket: !Ref InvoiceBucket
+            Events: s3:ObjectCreated:*
+
+  CashflowForecastLambda:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: cashflow-forecast
+      CodeUri: ../../automations/cashflow_forecast/
+      Handler: main.handler
+      Environment:
+        Variables:
+          PLAID_ACCESS_TOKEN: !Ref PlaidAccessToken
+          BEDROCK_MODEL_ID: anthropic.claude-3-sonnet-20240229-v1:0
+          REPORT_BUCKET: !Ref ReportBucket
+
+  AnomalyDetectionLambda:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: anomaly-detection
+      CodeUri: ../../automations/anomaly_detection/
+      Handler: main.handler
+      Environment:
+        Variables:
+          PLAID_ACCESS_TOKEN: !Ref PlaidAccessToken
+          ZSCORE_THRESHOLD: "3.0"
+          ALERT_QUEUE_URL: !GetAtt AnomalyQueue.URL
+
+  AlertTopic:
+    Type: AWS::SNS::Topic
+
+  ExceptionQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
+
+  AnomalyQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 604800
+
+  InvoiceBucket:
+    Type: AWS::S3::Bucket
+
+  InternalRecordsBucket:
+    Type: AWS::S3::Bucket
+
+  ReportBucket:
+    Type: AWS::S3::Bucket
+
+  # Secrets
+  PlaidSecretArn:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: plaid-access-token
+
+  # SNS to SQS for anomaly alerts
+  AnomalyAlertQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 604800
+
+Outputs:
+  ReconciliationLambdaArn:
+    Description: ARN of Reconciliation Lambda
+    Value: !GetAtt ReconciliationLambda.Arn
+  InvoiceBucketName:
+    Description: Invoice input bucket name
+    Value: !Ref InvoiceBucket
